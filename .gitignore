@@ -6,7 +6,6 @@ __pycache__/
 .pytest_cache/
 dist/
 build/
-uv.lock
 
 # Editors / OS
 .DS_Store
