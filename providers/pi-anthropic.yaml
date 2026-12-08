@@ -1,0 +1,49 @@
+# Pi with an Anthropic API key.
+#
+# Pi (@earendil-works/pi-coding-agent) is a Node.js CLI: the process that
+# makes API requests is `node`, not a `pi` binary, so the egress rule has to
+# name the node binary. That has a cost: the rule also covers every other
+# Node process started in the sandbox, and everything those processes start.
+# The endpoint list stays narrow (only api.anthropic.com), but the binary
+# scope is broad by design of the runtime. If that trade-off is unacceptable,
+# use the OpenCode variant instead.
+#
+# Pi sends ANTHROPIC_API_KEY as the x-api-key header to api.anthropic.com;
+# inside the sandbox the variable holds an OpenShell placeholder that the
+# gateway proxy swaps for the real key on the way out.
+#
+# Setup:
+#   openshell profile lint -f providers/pi-anthropic.yaml
+#   openshell profile import --global -f providers/pi-anthropic.yaml
+#   # bash / zsh:
+#   export ANTHROPIC_API_KEY=sk-ant-...   # from the shell, off the command line
+#   openshell provider create --name pi-anthropic \
+#     --type pi-anthropic --from-existing
+#   openshell sandbox create --name smoke --from openshell-agents:pi \
+#     --provider pi-anthropic -- pi -p 'reply with OK'
+#
+# The image installs Node under /usr/local, so the node binary is
+# /usr/local/bin/node. The /usr/local/bin/pi symlink is NOT listed: policy
+# binaries must be real paths, and the running process is node either way.
+
+id: pi-anthropic
+display_name: Pi (Anthropic)
+description: Pi coding agent with an Anthropic API key
+category: agent
+inference_capable: true
+credentials:
+  - name: api_key
+    description: Anthropic API key used by Pi
+    env_vars: [ANTHROPIC_API_KEY]
+    required: true
+    auth_style: header
+    header_name: x-api-key
+discovery:
+  credentials: [api_key]
+endpoints:
+  - host: api.anthropic.com
+    port: 443
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+binaries: [/usr/local/bin/node]

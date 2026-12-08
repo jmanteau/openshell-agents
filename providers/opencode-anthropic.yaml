@@ -1,0 +1,48 @@
+# OpenCode with an Anthropic API key.
+#
+# OpenCode sends ANTHROPIC_API_KEY as the x-api-key header to
+# api.anthropic.com; inside the sandbox the variable holds an OpenShell
+# placeholder that the gateway proxy swaps for the real key on the way out.
+# The agent never sees the real value.
+#
+# Setup:
+#   openshell profile lint -f providers/opencode-anthropic.yaml
+#   openshell profile import --global -f providers/opencode-anthropic.yaml
+#   # bash / zsh:
+#   export ANTHROPIC_API_KEY=sk-ant-...   # from the shell, off the command line
+#   openshell provider create --name opencode-anthropic \
+#     --type opencode-anthropic --from-existing
+#   openshell sandbox create --name smoke --from openshell-agents:opencode \
+#     --provider opencode-anthropic -- \
+#     opencode run 'reply with OK'
+#
+# The binary must be the real path of the OpenCode CLI in the image
+# (/usr/local/bin/opencode). If you rebuild the image with a different
+# layout, update `binaries` to match (`readlink -f` inside the sandbox).
+#
+# OpenCode may also contact models.dev / opencode.ai for model catalog and
+# auth services. Those hosts stay denied by default; if the sandbox logs show
+# denials there and the model list fails to load, add them as read-only
+# endpoints (see policy.yaml) rather than widening the binary rules.
+
+id: opencode-anthropic
+display_name: OpenCode (Anthropic)
+description: OpenCode CLI with an Anthropic API key
+category: agent
+inference_capable: true
+credentials:
+  - name: api_key
+    description: Anthropic API key used by OpenCode
+    env_vars: [ANTHROPIC_API_KEY]
+    required: true
+    auth_style: header
+    header_name: x-api-key
+discovery:
+  credentials: [api_key]
+endpoints:
+  - host: api.anthropic.com
+    port: 443
+    protocol: rest
+    access: read-write
+    enforcement: enforce
+binaries: [/usr/local/bin/opencode]

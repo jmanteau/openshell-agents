@@ -1,0 +1,86 @@
+# OpenShell sandbox policy for the openshell-agents image.
+#
+#   openshell sandbox create --policy policy.yaml ...
+#
+# Everything not listed here is denied. The provider profile you attach
+# (providers/opencode-anthropic.yaml or providers/pi-anthropic.yaml) adds its
+# own rule for api.anthropic.com, so it is not repeated here.
+#
+# filesystem_policy and landlock are fixed when the sandbox starts; changing
+# them needs a new sandbox. network_policies can be changed on a running
+# sandbox with `openshell policy set` or `openshell policy update`.
+version: 1
+
+# Files the agent can read and write (enforced by Landlock).
+filesystem_policy:
+  include_workdir: true # /sandbox, where the project is uploaded: read-write
+  read_only:
+    - /usr
+    - /lib
+    - /etc
+    - /proc
+    - /dev/urandom
+    - /var/log
+  read_write:
+    - /tmp
+    - /dev/null
+    - /home/agent # agent state: ~/.config/opencode, ~/.local/share/opencode, ~/.pi
+
+# Refuse to start rather than run without the filesystem rules above.
+landlock:
+  compatibility: hard_requirement
+
+# Hosts each program can reach, and which HTTP requests it can send.
+#
+# - `binaries` must be real paths, not symlinks (`readlink -f` in the sandbox).
+# - A rule also covers every process the listed binary starts. Listing
+#   /usr/local/bin/opencode therefore opens the endpoint to every command
+#   OpenCode runs, not only to OpenCode itself. For the Pi image the rule must
+#   name /usr/local/bin/node, which is broader still (see the provider
+#   profiles).
+# - `access: read-only` allows GET/HEAD/OPTIONS; `enforcement: enforce` blocks
+#   everything else (`audit` only logs it).
+#
+# Uncomment and adapt the examples you need, then delete the `{}` line. The
+# TUI in tui/ edits these rules interactively. When a request is denied,
+# `openshell logs <sandbox> --source sandbox` shows the binary path and host
+# OpenShell saw.
+network_policies:
+  {}
+
+  # Let the agent's web fetch read documentation sites.
+  # docs:
+  #   endpoints:
+  #     - host: docs.python.org
+  #       port: 443
+  #       protocol: rest
+  #       enforcement: enforce
+  #       access: read-only
+  #     - host: developer.mozilla.org
+  #       port: 443
+  #       protocol: rest
+  #       enforcement: enforce
+  #       access: read-only
+  #   binaries:
+  #     - path: /usr/local/bin/opencode # Pi: /usr/local/bin/node
+  #       # A rule covers processes started by the binary, so this also opens
+  #       # the endpoint to commands the agent runs.
+
+  # Let git clone and fetch from GitHub over HTTPS, but not push.
+  # github_clone:
+  #   endpoints:
+  #     - host: github.com
+  #       port: 443
+  #       protocol: rest
+  #       enforcement: enforce
+  #       rules:
+  #         - allow:
+  #             method: GET
+  #             path: "/**/info/refs"
+  #             query:
+  #               service: git-upload-pack
+  #         - allow:
+  #             method: POST
+  #             path: "/**/git-upload-pack"
+  #   binaries:
+  #     - path: /usr/lib/git-core/git-remote-http

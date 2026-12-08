@@ -1,0 +1,21 @@
+# Settings for the openshell-agents TUI (tui/) and the commands it prints.
+# Edit here, or from the TUI:  cd tui && uv run openshell-agents-tui
+#
+# agent:            opencode | pi  — which image to build and run
+# model:            optional; appended to the agent command, e.g.
+#                   anthropic/claude-sonnet-5-5 (OpenCode) or sonnet (Pi)
+# image:            image tag; defaults to openshell-agents:<agent>
+# sandbox_name:     name used by the TUI for sandbox create/delete
+# provider:         OpenShell provider name created from providers/*.yaml
+# github_provider:  optional second provider, e.g. github (providers/github.yaml)
+# policy_file:      sandbox policy, relative to the repo root
+# container_engine: podman | docker — used for `build`
+
+agent: opencode
+model: ""
+image: ""
+sandbox_name: agents-dev
+provider: opencode-anthropic
+github_provider: ""
+policy_file: policy.yaml
+container_engine: podman
