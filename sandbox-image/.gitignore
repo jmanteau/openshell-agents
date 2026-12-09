@@ -1,0 +1,3 @@
+# Custom CA bundles are site-specific; never commit them.
+ca/*
+!ca/.gitkeep

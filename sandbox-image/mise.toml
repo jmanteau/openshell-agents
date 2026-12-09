@@ -1,0 +1,39 @@
+# Single source of truth for the versions of every tool mise installs into the
+# `core` target. Checksums for linux-arm64 and linux-x64 live in mise.lock;
+# regenerate it with `just lock` after changing a version here.
+#
+# Tools that mise does not install (apt packages, uv tools, npm packages,
+# cargo builds) are pinned in the Dockerfile ARG block; TOOLS.md lists the
+# source and checksum strategy of every tool.
+
+[settings]
+lockfile = true
+# Refuse to install anything whose checksum is not in mise.lock.
+locked = true
+
+[tools]
+"aqua:BurntSushi/ripgrep" = "16.0.0"
+"aqua:sharkdp/fd" = "10.5.2"
+"aqua:ast-grep/ast-grep" = "0.51.3"
+"aqua:jqlang/jq" = "1.8.2"
+"aqua:01mf02/jaq" = "3.2.0"
+"aqua:mikefarah/yq" = "4.54.3"
+"aqua:chmln/sd" = "1.1.0"
+"aqua:boyter/scc" = "4.1.0"
+"aqua:duckdb/duckdb" = "2.0.1"
+"aqua:cli/cli" = "2.106.1"
+"aqua:Wilfred/difftastic" = "0.72.0"
+"aqua:koalaman/shellcheck" = "0.12.0"
+"aqua:mvdan/sh" = "3.15.0"
+"aqua:crate-ci/typos" = "1.53.0"
+"aqua:gitleaks/gitleaks" = "8.30.1"
+# rtk-ai/rtk "Rust Token Killer". The rtk-oss-* assets are Apache-2.0 only;
+# the default assets add a BUSL-1.1 engine.
+"github:rtk-ai/rtk" = { version = "1.3.0", matching = "rtk-oss-", libc = "musl" }
+"aqua:casey/just" = "1.59.0"
+"aqua:sharkdp/hyperfine" = "2.0.0"
+"aqua:watchexec/watchexec" = "2.8.0"
+"aqua:ducaale/xh" = "0.26.3"
+"aqua:astral-sh/uv" = "0.13.13"
+"aqua:astral-sh/ruff" = "0.17.6"
+node = "26.14.0"

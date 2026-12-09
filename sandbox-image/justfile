@@ -1,0 +1,87 @@
+# Build and test the agent sandbox image.
+#
+#   just build core                      # native arch (arm64 on Apple Silicon)
+#   just build core amd64                # cross-arch (QEMU emulation)
+#   just build core arm64 ~/airbus-ca.crt  # with a custom CA bundle
+#   just verify core                     # smoke test, offline, read-only root
+#   just build-all && just verify-all    # every target on both arches
+#   just sizes
+#
+# `engine` defaults to podman; `just engine=docker build core` uses Docker.
+
+engine := env("CONTAINER_ENGINE", "podman")
+image := "openshell-agents-sandbox"
+targets := "core code docs-web full"
+arches := "arm64 amd64"
+native := if arch() == "aarch64" { "arm64" } else { "amd64" }
+# Custom CA bundle used when `ca` is not given on the command line.
+default_ca := env("CA_BUNDLE", "")
+
+# List recipes.
+default:
+    @just --list
+
+# Build one target for one arch, tagged <image>:<target>-<arch>.
+build target="core" arch=native ca=default_ca:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ctx=$(mktemp -d)
+    trap 'rm -rf "$ctx"' EXIT
+    ca_sha=none
+    if [ -n "{{ca}}" ]; then
+      cp "{{ca}}" "$ctx/custom-ca.crt"
+      ca_sha=$(sha256sum "$ctx/custom-ca.crt" | cut -d' ' -f1)
+    fi
+    start=$(date +%s)
+    {{engine}} build \
+      --platform "linux/{{arch}}" \
+      --target "{{target}}" \
+      --build-context "ca=$ctx" \
+      --build-arg "CA_SHA256=$ca_sha" \
+      --tag "{{image}}:{{target}}-{{arch}}" \
+      .
+    echo "built {{image}}:{{target}}-{{arch}} in $(( $(date +%s) - start )) s"
+
+# Build every target for both arches.
+build-all ca=default_ca:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for t in {{targets}}; do
+      for a in {{arches}}; do
+        just engine={{engine}} build "$t" "$a" "{{ca}}"
+      done
+    done
+
+# Run verify-tools offline with a read-only root (writable /tmp and /sandbox).
+verify target="core" arch=native:
+    {{engine}} run --rm \
+      --platform "linux/{{arch}}" \
+      --network none \
+      --read-only \
+      --tmpfs /tmp:rw,mode=1777 \
+      --tmpfs /sandbox:rw,mode=1777 \
+      "{{image}}:{{target}}-{{arch}}" \
+      verify-tools -v
+
+# Verify every target on both arches.
+verify-all:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for t in {{targets}}; do
+      for a in {{arches}}; do
+        just engine={{engine}} verify "$t" "$a"
+      done
+    done
+
+# Regenerate mise.lock (both arches) in a container. Optional CA bundle.
+lock ca=default_ca:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mounts=(-v "$PWD:/src")
+    if [ -n "{{ca}}" ]; then mounts+=(-v "{{ca}}:/tmp/ca/custom-ca.crt:ro"); fi
+    {{engine}} run --rm "${mounts[@]}" \
+      docker.io/library/debian:trixie-slim sh /src/scripts/lock.sh
+
+# Print the size of every built image.
+sizes:
+    {{engine}} images --filter "reference={{image}}" --format "table {{{{.Tag}}\t{{{{.Size}}"
