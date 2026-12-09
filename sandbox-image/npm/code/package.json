@@ -1,0 +1,9 @@
+{
+  "name": "agent-sandbox-code-tools",
+  "private": true,
+  "description": "npm tools of the code target. Installed with `npm ci` from package-lock.json; regenerate the lock with `just npm-lock code`.",
+  "dependencies": {
+    "basedpyright": "1.39.9",
+    "repomix": "1.19.0"
+  }
+}

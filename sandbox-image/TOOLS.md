@@ -51,8 +51,29 @@ All binaries are copied as real files (not symlinks) into `/usr/local/bin`, so O
 | ruff | 0.17.6 | mise `aqua:astral-sh/ruff` | attestation |
 | base image | trixie-slim | `debian:trixie-slim@sha256:8aa5a7bf...` | registry digest |
 
+## code
+
+| Tool | Version | Source | Checksum |
+|---|---|---|---|
+| ast-bro | 4.10.0 | `cargo install --locked` in the `rust-build` stage (no Linux release binaries exist), crates.io or `CARGO_INDEX` mirror; stripped | crates.io checksums in the crate's `Cargo.lock` |
+| ast-bro model potion-code-16M | pinned revision | downloaded by `ast-bro search` at build time into `/opt/ast-bro/models` | revision and sha256 pinned in ast-bro's code |
+| probe | 0.6.0-rc347 | mise `github:probelabs/probe` (upstream publishes only rc tags) | lock digest (upstream also attaches `.sha256` files, not cross-checked) |
+| ck | 0.8.1 | mise `github:BeaconBay/ck`, behind a wrapper that sets its model cache | lock digest (upstream also attaches `.sha256` files, not cross-checked) |
+| ck model bge-small-en-v1.5 | commit `ea104dac` | `scripts/hf-fetch.sh` (curl) into `/opt/ck-cache` | sha256 per file pinned in the Dockerfile |
+| fff-mcp | 0.11.0 | mise `github:dmtrKovalenko/fff` | lock digest |
+| tree-sitter CLI | 0.27.2 | mise `aqua:tree-sitter/tree-sitter` | attestation |
+| yek | 0.26.0 | mise `github:prooflinedev/yek` | attestation |
+| opengrep | 2.1.0 | mise `github:opengrep/opengrep` | attestation |
+| mergiraf | 0.20.0 | mise `forgejo:mergiraf/mergiraf` (Codeberg) | lock digest (Codeberg asset digest) |
+| universal-ctags | 5.9.20210829 | apt `universal-ctags` | apt |
+| Go | 1.27.5 | mise `core:go` from go.dev (only with `go` in `LANGUAGE_SERVERS`) | publisher sums (go.dev) |
+| gopls | 0.24.0 | mise `go:golang.org/x/tools/gopls`, built from source | Go checksum database (go.sum) |
+| repomix, basedpyright | 1.19.0, 1.39.9 | `npm ci` from `npm/code/package-lock.json` | npm integrity hashes |
+| Serena (serena-agent) | 2.1.0 | `uv pip install --require-hashes` from `py/serena.txt` into `/opt/serena` | sha256 per wheel |
+| Serena language servers | Serena-pinned | typescript + typescript-language-server installed by Serena at build time; bash-language-server 5.6.0 installed by `scripts/serena-prefetch.sh`; basedpyright, gopls and shellcheck from the image | npm (top-level versions pinned by Serena; their dependencies are not locked) |
+
 ## Updating a version
 
-1. Change the version in `mise.toml` (or the Dockerfile `ARG`).
-2. `just lock ~/airbus-ca.crt` (mise tools only), and check that `git diff mise.lock` shows a new `checksum` for both `linux-arm64` and `linux-x64`.
+1. Change the version in `mise*.toml`, `npm/*/package.json`, `py/*.in` or the Dockerfile `ARG`.
+2. Regenerate the matching lock: `just lock ~/corp-ca.crt` (mise; check that `git diff mise*.lock` shows a new `checksum` for both `linux-arm64` and `linux-x64`), `just npm-lock code`, or `just py-lock`.
 3. `just build <target>` and `just verify <target>`, then the same for `amd64`.

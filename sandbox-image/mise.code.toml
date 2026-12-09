@@ -1,0 +1,29 @@
+# Tools mise installs into the `code` target (on top of `core`).
+# Checksums for linux-arm64 and linux-x64 live in mise.code.lock; regenerate
+# with `just lock`.
+
+[settings]
+lockfile = true
+locked = true
+
+[tools]
+# Semantic + hybrid grep with JSONL output. Its embedding model is pre-fetched.
+"github:BeaconBay/ck" = { version = "0.8.1", libc = "gnu" }
+# AST-aware code-block extraction. Upstream publishes only rc tags.
+"github:probelabs/probe" = { version = "0.6.0-rc347", prerelease = true, libc = "musl" }
+# fff MCP server (warm-index fuzzy file/content search).
+"github:dmtrKovalenko/fff" = { version = "0.11.0", matching = "fff-mcp-", libc = "gnu", rename_exe = "fff-mcp" }
+"aqua:tree-sitter/tree-sitter" = "0.27.2"
+# Repo packing for a planner model (bodo-run/yek moved to prooflinedev/yek).
+"github:prooflinedev/yek" = { version = "0.26.0", libc = "gnu" }
+# Syntax-aware merge driver, released on Codeberg.
+"forgejo:mergiraf/mergiraf" = { version = "0.20.0", libc = "gnu" }
+
+# SAST (semgrep fork, LGPL-2.1). Raw binaries named per platform.
+[tools."github:opengrep/opengrep"]
+version = "2.1.0"
+rename_exe = "opengrep"
+
+[tools."github:opengrep/opengrep".platforms]
+linux-arm64 = { asset_pattern = "opengrep_linux_aarch64" }
+linux-x64 = { asset_pattern = "opengrep_linux_x86" }

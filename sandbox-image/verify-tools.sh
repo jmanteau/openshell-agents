@@ -141,8 +141,65 @@ core_checks() {
   check ruff          '! ruff check --output-format concise repo/src/app.py >out; grep -q F401 out'
 }
 
+# ------------------------------------------------------------------- code
+code_checks() {
+  mkdir -p code/svc
+  cat > code/svc/app.py <<'EOF2'
+def greet(name):
+    return "hello " + name
+
+
+def total(values):
+    return sum(values)
+EOF2
+  check ast-bro-map   'ast-bro map code/svc/app.py | grep -q "def greet(name)"'
+  check ast-bro-search 'cd code && ast-bro search "say hello to someone" | grep -q greet'
+  check ck            'cd code && ck --sem "function that says hello" --jsonl . 2>/dev/null | jq -e "select(.snippet | test(\"greet\"))" >/dev/null'
+  check probe         'probe search greet code --format json 2>/dev/null | jq -e ".results | length > 0" >/dev/null'
+  check ctags         'ctags --output-format=json -f - code/svc/app.py | jq -e "select(.name == \"greet\")" >/dev/null'
+  check tree-sitter   'mkdir g && cd g
+                       echo "module.exports = grammar({ name: \"demo\", rules: { source: \$ => repeat(\"a\") } });" > grammar.js
+                       tree-sitter generate && test -s src/parser.c'
+  check mergiraf      'mkdir m && cd m && git init -q && git config user.email t@t && git config user.name t
+                       printf "def a():\n    return 1\ndef b():\n    return 2\n" > f.py
+                       git add f.py && git commit -qm base && git branch other
+                       sed -i "s/return 1/return 10/" f.py && git commit -qam a
+                       git checkout -q other && sed -i "s/def b():/def b(x):/" f.py && git commit -qam b
+                       git checkout -q main && git merge -q --no-edit other
+                       grep -q "return 10" f.py && grep -q "def b(x):" f.py && ! grep -q "<<<<<<<" f.py'
+  check yek           'yek code/svc/app.py | grep -q "def greet"'
+  check repomix       'cd code && repomix --stdout --style plain . | grep -q "def greet"'
+  check opengrep      'printf "rules:\n- id: no-print\n  pattern: print(...)\n  message: no print\n  languages: [python]\n  severity: WARNING\n" > rule.yml
+                       echo "print(1)" > og.py
+                       opengrep scan --config rule.yml --json og.py 2>/dev/null | jq -e "[.results[].check_id] == [\"no-print\"]"'
+  check basedpyright  'echo "x: int = \"s\"" > tp.py
+                       ! basedpyright --outputjson tp.py > bp.json; jq -e ".summary.errorCount == 1" bp.json'
+  if [ -x /usr/local/go/bin/go ]; then
+    check go-gopls    'mkdir gm && cd gm && printf "module example.com/m\n\ngo 1.27\n" > go.mod
+                       printf "package m\n\nfunc Add(a, b int) int { return a + b }\n" > a.go
+                       go build ./... && gopls check a.go'
+  fi
+  check fff-mcp       'printf "%s\n" "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"verify\",\"version\":\"1\"}}}" "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}" "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"}" > mcp.in
+                       (cd code && (cat ../mcp.in; sleep 5) | timeout 20 fff-mcp > ../mcp.out 2>../mcp.err || true)
+                       jq -e "select(.id == 2) | .result.tools | length > 0" mcp.out >/dev/null'
+  check serena-ls     'mkdir sp && cd sp && cp ../code/svc/app.py a.py
+                       echo "export function add(a: number, b: number): number { return a + b; }" > a.ts
+                       printf "#!/bin/bash\nf() { echo hi; }\n" > a.sh
+                       langs="--language python_basedpyright --language typescript --language bash"
+                       if [ -x /usr/local/go/bin/go ]; then
+                         printf "module example.com/p\n\ngo 1.27\n" > go.mod
+                         printf "package p\n\nfunc Add(a, b int) int { return a + b }\n" > a.go
+                         langs="$langs --language go"
+                       fi
+                       serena project index . $langs --timeout 60 > out 2>&1; cat out
+                       grep -q "Indexed files per language" out'
+}
+
 core_checks
-# Later targets append their checks here (code_checks, docs_web_checks, ...).
+case "$target" in
+  code | docs-web | full) code_checks ;;
+esac
+# Later targets append their checks here (docs_web_checks, ...).
 
 # ------------------------------------------------------------------ report
 printf '\n%-14s %s\n' TOOL RESULT

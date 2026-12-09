@@ -75,6 +75,30 @@ Use `duckdb` for any tabular file instead of reading it with `cat`. When piped, 
 | HTTP | `curl`, `xh` | `curl -fsS url`, `xh -b url` (body only) |
 | Processes | `ps`, `timeout`, `pkill` | `ps -eo pid,etime,cmd` |
 
+## Code intelligence (images built as `code`, `docs-web` or `full`)
+
+Check with `cat /etc/agent-tools/target`. Pick by question:
+
+| Question | Use | Compact form |
+|---|---|---|
+| What is in this file / directory? | `ast-bro` | `ast-bro map src/app.py` (signatures, no bodies), `ast-bro digest src/` |
+| Show one function or class | `ast-bro` | `ast-bro show src/ ClassName.method` |
+| Who calls X / what breaks if X changes? | `ast-bro` | `ast-bro callers X`, `ast-bro impact X` |
+| Find code by meaning, not exact words | `ast-bro`, `ck` | `ast-bro search "where are tokens refreshed"`, `ck --sem "retry with backoff" --jsonl --topk 5 .` |
+| Extract whole code blocks around a match | `probe` | `probe search "parse config" src --format json --max-results 5` |
+| Symbol list for a file (tags) | `ctags` | `ctags --output-format=json -f - file.py` |
+| Type errors (Python) | `basedpyright` | `basedpyright --outputjson src/` |
+| Security issues | `opengrep` | `opengrep scan --config rules.yml --json src/` (always pass a local `--config`; the default fetches rules from the internet) |
+| Pack a repo for a planner model | `repomix`, `yek` | `repomix --stdout --style plain --compress src/`, `yek src/` |
+
+Rules:
+
+- Use `ast-bro map` before reading a whole file; read only the functions you need.
+- `ast-bro search` and `ck` build an index in the project on first use (`.ast-bro/`, `.ck/`); both work offline.
+- Go: `go build ./...`, `go test ./...`, `gopls check file.go`. Modules not already in the project cannot be downloaded unless the network policy allows it.
+- Merges: git uses `mergiraf` automatically for supported languages, so many conflicts resolve themselves. Check `git diff` after a merge.
+- MCP servers for long-running agents: `serena start-mcp-server` (LSP-backed symbol navigation and editing; Python, TypeScript, Bash, Go) and `fff-mcp` (fast fuzzy file search). Do not start them from a one-off shell command.
+
 ## Where things are
 
 - This file: `/etc/agent-tools/AGENT_TOOLS.md` (linked as `/sandbox/AGENTS.md`).

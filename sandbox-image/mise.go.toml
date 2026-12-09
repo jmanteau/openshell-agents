@@ -1,0 +1,11 @@
+# Go toolchain and gopls for the `code` target, installed only when
+# LANGUAGE_SERVERS contains "go" (gopls needs the go command at runtime).
+# Checksums in mise.go.lock; regenerate with `just lock`.
+
+[settings]
+lockfile = true
+locked = true
+
+[tools]
+go = "1.27.5"
+"go:golang.org/x/tools/gopls" = "0.24.0"

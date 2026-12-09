@@ -4,6 +4,7 @@
 #   $1/bin/   real executables (symlinks resolved), so OpenShell egress rules
 #             can name /usr/local/bin/<tool> directly
 #   $1/node/  the Node.js tree (bin/, lib/node_modules/), copied to /usr/local
+#             (empty when the manifest has no node)
 #
 # Skipped on purpose:
 #   sg    ast-grep's short alias; clashes with /usr/bin/sg from the login package
@@ -12,8 +13,13 @@ set -eu
 out=$1
 mkdir -p "$out/bin" "$out/node"
 
-node_dir=$(mise where node)
-cp -a "$node_dir/bin" "$node_dir/lib" "$out/node/"
+# Node.js keeps npm/npx as symlinks into lib/node_modules: copy the tree.
+node_dir=$(mise where node 2>/dev/null || true)
+if [ -n "$node_dir" ]; then
+  cp -a "$node_dir/bin" "$node_dir/lib" "$out/node/"
+else
+  node_dir=/nonexistent
+fi
 
 mise bin-paths | while read -r dir; do
   case "$dir" in "$node_dir"*) continue ;; esac

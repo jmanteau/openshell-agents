@@ -2,12 +2,13 @@
 #
 #   just build core                      # native arch (arm64 on Apple Silicon)
 #   just build core amd64                # cross-arch (QEMU emulation)
-#   just build core arm64 ~/airbus-ca.crt  # with a custom CA bundle
+#   just build core arm64 ~/corp-ca.crt  # with a custom CA bundle
 #   just verify core                     # smoke test, offline, read-only root
 #   just build-all && just verify-all    # every target on both arches
 #   just sizes
 #
 # `engine` defaults to podman; `just engine=docker build core` uses Docker.
+# Proxy and mirror settings come from site.env (see site.env.example).
 
 engine := env("CONTAINER_ENGINE", "podman")
 image := "openshell-agents-sandbox"
@@ -32,8 +33,16 @@ build target="core" arch=native ca=default_ca:
       cp "{{ca}}" "$ctx/custom-ca.crt"
       ca_sha=$(sha256sum "$ctx/custom-ca.crt" | cut -d' ' -f1)
     fi
+    site_args=()
+    if [ -f site.env ]; then
+      while IFS= read -r line; do
+        case "$line" in ''|'#'*) continue ;; esac
+        site_args+=(--build-arg "$line")
+      done < site.env
+    fi
     start=$(date +%s)
     {{engine}} build \
+      "${site_args[@]}" \
       --platform "linux/{{arch}}" \
       --target "{{target}}" \
       --build-context "ca=$ctx" \
@@ -77,10 +86,36 @@ verify-all:
 lock ca=default_ca:
     #!/usr/bin/env bash
     set -euo pipefail
-    mounts=(-v "$PWD:/src")
-    if [ -n "{{ca}}" ]; then mounts+=(-v "{{ca}}:/tmp/ca/custom-ca.crt:ro"); fi
-    {{engine}} run --rm "${mounts[@]}" \
+    args=(-v "$PWD:/src")
+    if [ -n "{{ca}}" ]; then args+=(-v "{{ca}}:/tmp/ca/custom-ca.crt:ro"); fi
+    if [ -f site.env ]; then
+      while IFS= read -r line; do
+        case "$line" in ''|'#'*) continue ;; esac
+        args+=(-e "$line")
+      done < site.env
+    fi
+    {{engine}} run --rm "${args[@]}" \
       docker.io/library/debian:trixie-slim sh /src/scripts/lock.sh
+
+# Regenerate npm/<dir>/package-lock.json with the core image's npm.
+npm-lock dir="code":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    reg=$(grep -s '^NPM_REGISTRY=' site.env | cut -d= -f2- || true)
+    {{engine}} run --rm --user root \
+      -v "$PWD/npm/{{dir}}:/w" -v "$PWD/scripts:/s:ro" \
+      ${reg:+-e "NPM_CONFIG_REGISTRY=$reg"} \
+      "{{image}}:core-{{native}}" sh /s/npm-lock.sh
+
+# Regenerate the hash-pinned py/*.txt from py/*.in with the core image's uv.
+py-lock:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    idx=$(grep -s '^PYPI_INDEX=' site.env | cut -d= -f2- || true)
+    {{engine}} run --rm --user root -e UV_CACHE_DIR=/tmp/uv-cache \
+      -v "$PWD/py:/w" -v "$PWD/scripts:/s:ro" \
+      ${idx:+-e "UV_DEFAULT_INDEX=$idx"} \
+      "{{image}}:core-{{native}}" sh /s/py-lock.sh
 
 # Print the size of every built image.
 sizes:
